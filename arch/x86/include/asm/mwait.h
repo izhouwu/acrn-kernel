@@ -18,8 +18,10 @@
 #define CPUID_MWAIT_LEAF		5
 #define CPUID5_ECX_EXTENSIONS_SUPPORTED 0x1
 #define CPUID5_ECX_INTERRUPT_BREAK	0x2
+#define CPUID5_ECX_HAS_MONITOR_LESS_MWAIT	0x8
 
 #define MWAIT_ECX_INTERRUPT_BREAK	0x1
+#define MWAIT_ECX_MONITOR_LESS	0x4
 #define MWAITX_ECX_TIMER_ENABLE		BIT(1)
 #define MWAITX_MAX_WAIT_CYCLES		UINT_MAX
 #define MWAITX_DISABLE_CSTATES		0xf0
@@ -123,7 +125,10 @@ static __always_inline void mwait_idle_with_hints(unsigned long eax, unsigned lo
 		const void *addr = &current_thread_info()->flags;
 
 		alternative_input("", "clflush (%[addr])", X86_BUG_CLFLUSH_MONITOR, [addr] "a" (addr));
-		__monitor(addr, 0, 0);
+		if (cpuid_ecx(CPUID_MWAIT_LEAF) & CPUID5_ECX_HAS_MONITOR_LESS_MWAIT)
+			ecx |= MWAIT_ECX_MONITOR_LESS;
+		else
+			__monitor(addr, 0, 0);
 
 		if (need_resched())
 			goto out;
